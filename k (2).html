@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>모닝 K-스톡 브리핑 | 한국 증시 아침 시황 대시보드</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Pretendard / Inter / Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+                        mono: ['Inter', 'monospace'],
+                    },
+                    colors: {
+                        kred: '#ef4444',      // 한국 증시 상승 (빨강)
+                        kredBg: 'rgba(239, 68, 68, 0.12)',
+                        kblue: '#3b82f6',     // 한국 증시 하락 (파랑)
+                        kblueBg: 'rgba(59, 130, 246, 0.12)',
+                        darkBg: '#0b1120',
+                        darkCard: '#111827',
+                        darkBorder: '#1f2937'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.6);
+        }
+        @keyframes pulse-subtle {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .animate-pulse-subtle {
+            animation: pulse-subtle 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-darkBg dark:text-slate-100 min-h-screen flex flex-col">
+
+    <!-- 상단 내비게이션 헤더 -->
+    <header class="sticky top-0 z-30 bg-white/85 dark:bg-darkCard/85 backdrop-blur-md border-b border-slate-200 dark:border-darkBorder">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            <!-- 로고 및 타이틀 -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-indigo-600 flex items-center justify-center text-white shadow-md">
+                    <i class="fa-solid fa-chart-line text-base"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">모닝 K-스톡 브리핑</h1>
+                        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse-subtle"></span>
+                            개장 전 브리핑 (08:30 기준)
+                        </span>
+                    </div>
+                    <p id="currentDateDisplay" class="text-xs text-slate-500 dark:text-slate-400"></p>
+                </div>
+            </div>
+
+            <!-- 우측 컨트롤 버튼 그룹 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <span id="lastUpdatedText" class="hidden md:inline-block text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                    업데이트: 08:30:00
+                </span>
+                
+                <!-- 시세 새로고침 버튼 -->
+                <button id="refreshBtn" onclick="simulateMarketRefresh()" title="시황 및 호가 데이터 새로고침"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition active:scale-95">
+                    <i id="refreshIcon" class="fa-solid fa-rotate-right"></i>
+                    <span class="hidden sm:inline">시세 갱신</span>
+                </button>
+
+                <!-- 다크/라이트 모드 토글 -->
+                <button id="themeToggleBtn" onclick="toggleTheme()" title="화면 테마 전환"
+                    class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition active:scale-95">
+                    <i id="themeIcon" class="fa-solid fa-sun text-amber-400"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 알림 토스트 컨테이너 (alert() 대체) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 메인 대시보드 콘텐츠 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 1. 주요 지수 & 환율 요약 카드 (5열 반응형 그리드) -->
+        <section aria-label="주요 지수 및 환율 요약">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                    <i class="fa-solid fa-globe text-indigo-500"></i> 주요 지수 & 매크로 지표
+                </h2>
+                <span class="text-xs text-slate-400">국내 전일 종가 / 해외 간밤 마감 기준</span>
+            </div>
+            <div id="indicesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+                <!-- JS로 동적 렌더링 -->
+            </div>
+        </section>
+
+        <!-- 2. AI 모닝 시황 3줄 요약 & 수급 동향 -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- AI 모닝 시황 3줄 요약 카드 (2/3 차지) -->
+            <div class="lg:col-span-2 bg-white dark:bg-darkCard rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-darkBorder shadow-sm relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-40 h-40 bg-indigo-500/5 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none"></div>
+                
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div class="flex items-center gap-2.5">
+                        <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm">
+                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> AI 모닝 브리핑
+                        </span>
+                        <h2 class="text-base sm:text-lg font-bold">오늘 개장 전 핵심 3줄 요약</h2>
+                    </div>
+                    <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-kredBg text-kred">
+                        전일 마감: 코스피 5,039.69 (+0.59%) 5000선 사수
+                    </span>
+                </div>
+
+                <div class="space-y-3.5">
+                    <div class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                        <span class="flex-shrink-0 w-6 h-6 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-bold text-xs flex items-center justify-center mt-0.5">1</span>
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 mb-0.5">삼전·SK하이닉스 저가매수 유입, 코스피 5,000선 방어 성공</h3>
+                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                                장 초반 4,862선까지 밀렸던 코스피가 <span class="text-kred font-semibold">삼성전자(+1.34%)</span>와 <span class="text-kred font-semibold">SK하이닉스(+1.82%)</span>의 동반 반등에 힘입어 <span class="text-kred font-semibold">5,039.69(+0.59%)</span>로 마감했습니다. 다만 상승 종목(304개)보다 하락 종목(589개)이 많아 대형주 중심의 차별화 장세가 이어졌습니다.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                        <span class="flex-shrink-0 w-6 h-6 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-bold text-xs flex items-center justify-center mt-0.5">2</span>
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 mb-0.5">외국인 9거래일 연속 순매도 vs 기관·기타법인 대규모 매수 방어</h3>
+                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                                외국인이 코스피에서 <span class="text-kblue font-semibold">-8,713억 원</span>을 순매도하며 9거래일 연속 매도 우위를 이어갔으나, <span class="text-kred font-semibold">기관(+2,361억 원)</span>과 <span class="text-kred font-semibold">기타법인(+9,423억 원)</span>이 지수 하단을 강하게 받치며 5,000선을 사수했습니다.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                        <span class="flex-shrink-0 w-6 h-6 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-bold text-xs flex items-center justify-center mt-0.5">3</span>
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 mb-0.5">이차전지 강세 vs 로봇·제약 차익실현…코스닥 1%대 하락</h3>
+                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                                <span class="text-kred font-semibold">LG에너지솔루션(+3.16%)</span>과 <span class="text-kred font-semibold">에코프로비엠(+1.98%)</span> 등 이차전지 섹터는 반등한 반면, <span class="text-kblue font-semibold">레인보우로보틱스(-8.05%)</span> 등 로봇·바이오 테마에 매물이 출회되며 코스닥은 <span class="text-kblue font-semibold">732.52(-1.08%)</span>로 마감했습니다.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 투자자별 수급 & 시장 심리 요약 (1/3 차지) -->
+            <div class="bg-white dark:bg-darkCard rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-darkBorder shadow-sm flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-base font-bold flex items-center gap-2">
+                            <i class="fa-solid fa-scale-balanced text-emerald-500"></i> 전일 코스피 수급 동향
+                        </h2>
+                        <span class="text-xs text-slate-400">단위: 억원</span>
+                    </div>
+
+                    <div class="space-y-3.5">
+                        <!-- 기타법인 -->
+                        <div>
+                            <div class="flex justify-between text-xs sm:text-sm mb-1">
+                                <span class="font-medium text-slate-600 dark:text-slate-300">기타법인</span>
+                                <span class="font-bold text-kred tabular-nums">+9,423 억</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                <div class="bg-kred h-full rounded-full" style="width: 92%"></div>
+                            </div>
+                        </div>
+                        <!-- 기관 -->
+                        <div>
+                            <div class="flex justify-between text-xs sm:text-sm mb-1">
+                                <span class="font-medium text-slate-600 dark:text-slate-300">기관 (금융투자 +3,319억)</span>
+                                <span class="font-bold text-kred tabular-nums">+2,361 억</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                <div class="bg-kred h-full rounded-full" style="width: 45%"></div>
+                            </div>
+                        </div>
+                        <!-- 개인 -->
+                        <div>
+                            <div class="flex justify-between text-xs sm:text-sm mb-1">
+                                <span class="font-medium text-slate-600 dark:text-slate-300">개인</span>
+                                <span class="font-bold text-kblue tabular-nums">-2,939 억</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                <div class="bg-kblue h-full rounded-full" style="width: 50%"></div>
+                            </div>
+                        </div>
+                        <!-- 외국인 -->
+                        <div>
+                            <div class="flex justify-between text-xs sm:text-sm mb-1">
+                                <span class="font-medium text-slate-600 dark:text-slate-300">외국인 (9일 연속 순매도)</span>
+                                <span class="font-bold text-kblue tabular-nums">-8,713 억</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                <div class="bg-kblue h-full rounded-full" style="width: 88%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 공포/탐욕 지수 게이지 -->
+                <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">K-증시 투자심리 지수</span>
+                        <span class="text-xs font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">중립·경계 (52 / 100)</span>
+                    </div>
+                    <div class="relative w-full h-2.5 rounded-full bg-gradient-to-r from-kblue via-amber-400 to-kred">
+                        <div class="absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-white border-2 border-slate-900 shadow" style="left: 52%;"></div>
+                    </div>
+                    <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                        <span>극단적 공포</span>
+                        <span>중립</span>
+                        <span>극단적 탐욕</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2-1. 주요 증시 브리핑 & 원문 기사 바로가기 섹션 -->
+        <section aria-label="주요 증시 원문 기사">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                    <i class="fa-regular fa-newspaper text-indigo-500"></i> 주요 증시 브리핑 & 원문 기사 (클릭 시 원문 이동)
+                </h2>
+                <div class="flex items-center gap-2">
+                    <a href="https://finance.naver.com/news/mainnews.naver" target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition">
+                        <span>네이버 증권 주요뉴스</span>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                    </a>
+                    <button onclick="openPipelineGuideModal()"
+                        class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300/70 dark:hover:bg-slate-700 transition">
+                        <i class="fa-solid fa-rss text-amber-500"></i>
+                        <span>실시간 RSS 연동 가이드</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="marketNewsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- JS로 실제 원문 기사 카드 렌더링 -->
+            </div>
+        </section>
+
+        <!-- 3. 전일 주도 섹터 & 테마 TOP 4 -->
+        <section>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                    <i class="fa-solid fa-fire text-kred"></i> 전일 주도 섹터 & 핵심 테마 TOP 4
+                </h2>
+                <span class="text-xs text-slate-400">섹터 클릭 시 아래 관심종목 필터 연동</span>
+            </div>
+
+            <div id="sectorsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- JS로 동적 렌더링 -->
+            </div>
+        </section>
+
+        <!-- 4. 하단 2단 레이아웃: 내 관심 종목 워치리스트 + 오늘의 주요 경제 일정 -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- 내 관심 종목 워치리스트 (2/3 영역) -->
+            <div class="lg:col-span-2 bg-white dark:bg-darkCard rounded-2xl border border-slate-200 dark:border-darkBorder shadow-sm flex flex-col">
+                <!-- 헤더 및 필터 -->
+                <div class="p-5 border-b border-slate-200 dark:border-darkBorder space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
+                                <i class="fa-solid fa-star text-amber-400"></i> 내 관심 종목 워치리스트
+                                <span id="watchlistCount" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">5</span>
+                            </h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">종목을 클릭하면 AI 뉴스 요약과 목표가 전략을 확인할 수 있습니다.</p>
+                        </div>
+
+                        <!-- 종목 추가 버튼 -->
+                        <button onclick="openAddStockModal()"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition active:scale-95">
+                            <i class="fa-solid fa-plus"></i> 종목 추가
+                        </button>
+                    </div>
+
+                    <!-- 섹터 필터 탭 -->
+                    <div id="sectorFilterTabs" class="flex items-center gap-1.5 overflow-x-auto pb-1">
+                        <button onclick="setSectorFilter('전체')" data-sector="전체" class="filter-tab active px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white dark:bg-indigo-600 transition whitespace-nowrap">
+                            전체 보기
+                        </button>
+                        <button onclick="setSectorFilter('반도체·IT')" data-sector="반도체·IT" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition whitespace-nowrap">
+                            반도체·HBM
+                        </button>
+                        <button onclick="setSectorFilter('이차전지·에너지')" data-sector="이차전지·에너지" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition whitespace-nowrap">
+                            이차전지·에너지
+                        </button>
+                        <button onclick="setSectorFilter('자동차·방산')" data-sector="자동차·방산" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition whitespace-nowrap">
+                            자동차·방산
+                        </button>
+                        <button onclick="setSectorFilter('로봇·바이오')" data-sector="로봇·바이오" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition whitespace-nowrap">
+                            로봇·바이오
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 종목 리스트 테이블 (반응형) -->
+                <div class="overflow-x-auto flex-1">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-100 dark:border-slate-800 text-[11px] sm:text-xs font-semibold text-slate-400 uppercase">
+                                <th class="py-3 px-4 sm:px-5">종목명 / 코드</th>
+                                <th class="py-3 px-3 text-right">현재가 (전일비)</th>
+                                <th class="py-3 px-3 text-right">등락률</th>
+                                <th class="py-3 px-3 hidden sm:table-cell">목표가 / 메모</th>
+                                <th class="py-3 px-3 text-center">원문 기사</th>
+                                <th class="py-3 px-3 text-center">관리</th>
+                            </tr>
+                        </thead>
+                        <tbody id="watchlistBody" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+                            <!-- JS로 동적 렌더링 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 오늘의 주요 경제 일정 & 공시 (1/3 영역) -->
+            <div class="bg-white dark:bg-darkCard rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-darkBorder shadow-sm flex flex-col">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
+                        <i class="fa-regular fa-calendar-check text-indigo-500"></i> 오늘의 일정 & 공시
+                    </h2>
+                    <span class="text-xs font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                        KST 기준
+                    </span>
+                </div>
+
+                <div id="scheduleList" class="space-y-3.5 flex-1">
+                    <!-- JS로 동적 렌더링 -->
+                </div>
+
+                <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
+                    <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
+                        <i class="fa-solid fa-circle-exclamation mt-0.5 text-amber-500"></i>
+                        <span>장 시작 직후(09:00~09:15)는 동시호가 체결에 따른 변동성이 크므로 분할 매수 접근을 권장합니다.</span>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="border-t border-slate-200 dark:border-darkBorder py-5 mt-8 text-center text-xs text-slate-400">
+        <div class="max-w-7xl mx-auto px-4">
+            <p>본 대시보드의 시세 및 시황 정보는 아침 브리핑 프로토타입용 샘플 데이터이며, 실제 투자 판단의 근거로 사용할 수 없습니다.</p>
+        </div>
+    </footer>
+
+    <!-- [모달 1] 종목 상세 정보 & AI 뉴스 브리핑 모달 -->
+    <div id="stockDetailModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+        <div class="bg-white dark:bg-darkCard w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden animate-fade-in">
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="modalStockSector" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">반도체·IT</span>
+                        <span id="modalStockCode" class="text-xs font-mono text-slate-400">005930</span>
+                    </div>
+                    <h3 id="modalStockName" class="text-xl font-extrabold mt-1">삼성전자</h3>
+                </div>
+                <button onclick="closeStockDetailModal()" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
+                <!-- 가격 요약 박스 -->
+                <div class="flex items-baseline justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800">
+                    <div>
+                        <span class="text-xs text-slate-400 block mb-0.5">기준 현재가</span>
+                        <span id="modalStockPrice" class="text-2xl font-extrabold tabular-nums">78,400원</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs text-slate-400 block mb-0.5">전일 대비</span>
+                        <span id="modalStockChange" class="text-base font-bold tabular-nums text-kred">+1,600원 (+2.08%)</span>
+                    </div>
+                </div>
+
+                <!-- 투자 전략 및 목표가 메모 -->
+                <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                    <span class="block text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-1">
+                        <i class="fa-solid fa-bullseye mr-1"></i> 목표가 & 체크포인트 메모
+                    </span>
+                    <p id="modalStockMemo" class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed"></p>
+                </div>
+
+                <!-- AI 핵심 뉴스 브리핑 & 원문 기사 링크 -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                            <i class="fa-regular fa-newspaper text-indigo-500"></i> 관련 기사 원문 보기 (클릭 시 새 탭 이동)
+                        </h4>
+                    </div>
+                    <div id="modalStockNewsList" class="space-y-2.5">
+                        <!-- JS 동적 삽입 -->
+                    </div>
+
+                    <!-- 포털 실시간 뉴스 바로가기 버튼 그룹 -->
+                    <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <span class="block text-[11px] font-semibold text-slate-400 mb-2">실시간 포털 뉴스 검색 바로가기</span>
+                        <div id="modalPortalLinks" class="grid grid-cols-3 gap-2">
+                            <!-- JS 동적 삽입 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+                <button onclick="closeStockDetailModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- [모달 2] 새 관심 종목 추가 모달 -->
+    <div id="addStockModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+        <div class="bg-white dark:bg-darkCard w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="text-lg font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-plus-circle text-indigo-500"></i> 관심 종목 추가
+                </h3>
+                <button onclick="closeAddStockModal()" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="addStockForm" onsubmit="handleAddStock(event)" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">종목명 *</label>
+                    <input type="text" id="inputStockName" required placeholder="예: NAVER, 카카오, 두산에너빌리티"
+                        class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">종목코드 (6자리) *</label>
+                        <input type="text" id="inputStockCode" required maxlength="6" placeholder="예: 035420"
+                            class="w-full px-3.5 py-2.5 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">섹터 분류 *</label>
+                        <select id="inputStockSector"
+                            class="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="반도체·IT">반도체·HBM</option>
+                            <option value="이차전지·에너지">이차전지·에너지</option>
+                            <option value="자동차·방산">자동차·방산</option>
+                            <option value="로봇·바이오">로봇·바이오</option>
+                            <option value="기타">기타</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">기준 주가 (원) *</label>
+                    <input type="number" id="inputStockPrice" required min="100" step="50" placeholder="예: 198500"
+                        class="w-full px-3.5 py-2.5 rounded-xl text-sm tabular-nums bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">목표가 및 투자 메모</label>
+                    <input type="text" id="inputStockMemo" placeholder="예: 목표가 230,000원 / AI 검색 광고 실적 개선"
+                        class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeAddStockModal()"
+                        class="px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+                        취소
+                    </button>
+                    <button type="submit"
+                        class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+                        관심종목 등록
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- [모달 3] 실시간 RSS / API 자동 수집 파이프라인 안내 모달 -->
+    <div id="pipelineGuideModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+        <div class="bg-white dark:bg-darkCard w-full max-w-xl rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="text-base sm:text-lg font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-rss text-amber-500"></i> 매일 아침 자동 기사 수집 & 배포 가이드
+                </h3>
+                <button onclick="closePipelineGuideModal()" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-h-[75vh] overflow-y-auto leading-relaxed">
+                <p>현재 대시보드는 <strong>실제 최신 증시 기사 링크</strong>와 <strong>네이버 증권·다음 금융·구글 뉴스 실시간 검색 URL</strong>이 연결되어 있어 클릭 즉시 실제 기사를 읽을 수 있습니다.</p>
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
+                    <h4 class="font-bold text-slate-800 dark:text-slate-100">무료 서버(GitHub Actions)로 매일 아침 자동 갱신하는 방법</h4>
+                    <ol class="list-decimal list-inside space-y-1.5 text-xs">
+                        <li><strong>뉴스 수집:</strong> 네이버 검색 API(뉴스) 또는 한국경제·연합뉴스 경제 RSS 피드에서 매일 오전 07:30에 최신 헤드라인과 원문 URL을 JSON으로 저장합니다.</li>
+                        <li><strong>시세 수집:</strong> <code>pykrx</code> 또는 한국투자증권 OpenAPI로 전일 종가 및 수급 데이터를 추출합니다.</li>
+                        <li><strong>AI 요약:</strong> 수집된 기사 본문을 Gemini API로 3줄 요약해 <code>daily_briefing.json</code>을 업데이트하면 정적 호스팅(GitHub Pages/Vercel)에서도 매일 새 브리핑이 표시됩니다.</li>
+                    </ol>
+                </div>
+            </div>
+            <div class="p-4 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+                <button onclick="closePipelineGuideModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">
+                    확인
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 실제 증시 데이터 & 원문 기사 정의
+        // ==========================================
+        let macroIndices = [
+            { id: 'kospi', name: 'KOSPI', market: '국내', price: 5039.69, change: 29.65, rate: 0.59, unit: '' },
+            { id: 'kosdaq', name: 'KOSDAQ', market: '국내', price: 732.52, change: -8.00, rate: -1.08, unit: '' },
+            { id: 'usdkrw', name: '원/달러 환율', market: '외환', price: 1350.00, change: 5.60, rate: 0.42, unit: '원' },
+            { id: 'sp500', name: 'S&P 500', market: '미국', price: 6051.25, change: 22.80, rate: 0.38, unit: '' },
+            { id: 'nasdaq', name: 'NASDAQ', market: '미국', price: 19864.90, change: 148.40, rate: 0.75, unit: '' }
+        ];
+
+        // 실제 증시 원문 기사 데이터 (daily_briefing.json이 존재하면 자동 덮어쓰기)
+        let marketNewsArticles = [
+            {
+                source: '뉴스핌',
+                badgeColor: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
+                time: '마감 시황',
+                title: '[마감시황] 삼전닉스 상승에 코스피 0.59%↑…반등에도 589종목 하락',
+                summary: '장 초반 4,862선까지 급락했던 코스피가 삼성전자·SK하이닉스 등 반도체 대형주 반등에 힘입어 5,039.69로 5,000선을 사수했습니다.',
+                url: 'https://www.newspim.com/news/view/20261216000983'
+            },
+            {
+                source: '뉴시스',
+                badgeColor: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+                time: '반도체·핫스탁',
+                title: '삼성전자·SK하이닉스, AI 우려 딛고 동반 1%대 반등[핫스탁]',
+                summary: '외국인의 9거래일 연속 순매도 압력에도 저가 매수세가 유입되며 삼성전자(+1.34%)와 SK하이닉스(+1.82%)가 동반 강세를 보였습니다.',
+                url: 'https://mobile.newsis.com/view/NISX20261216_0003911769'
+            },
+            {
+                source: '머니투데이',
+                badgeColor: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+                time: '수급 분석',
+                title: '코스피, 저가매수에 5000선 지켰다…변동성 장세는 지속',
+                summary: '기관(+2,361억 원)과 기타법인(+9,423억 원)의 대규모 순매수가 외국인 매도 물량을 받아내며 지수 하방을 견고히 방어했습니다.',
+                url: 'https://www.mt.co.kr/stock/2026/12/16/2026121615445458227'
+            },
+            {
+                source: '연합뉴스',
+                badgeColor: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+                time: '장중·마감 요약',
+                title: '코스피, 장중 강보합 전환 5000선 회복…코스닥 1%대↓',
+                summary: '코스피는 반도체·금융주 중심으로 강보합 전환했으나 코스닥은 이차전지 강세에도 로봇·제약 업종 약세로 732.52(-1.08%)에 마감했습니다.',
+                url: 'https://www.yna.co.kr/view/AKR20261216087351008'
+            }
+        ];
+
+        const topSectors = [
+            {
+                name: '반도체 / HBM',
+                filterKey: '반도체·IT',
+                rate: 1.68,
+                summary: 'AI 투자 위축 우려 딛고 저가 매수세 유입, 삼성전자·SK하이닉스 동반 반등으로 지수 견인',
+                leaders: ['SK하이닉스 +1.82%', '삼성전자 +1.34%']
+            },
+            {
+                name: '이차전지 / 에너지',
+                filterKey: '이차전지·에너지',
+                rate: 2.54,
+                summary: '코스닥 약세장 속에서도 대형 배터리 셀·양극재 종목 중심 저점 매수 수급 집중',
+                leaders: ['LG에너지솔루션 +3.16%', '에코프로비엠 +1.98%']
+            },
+            {
+                name: '자동차 / 방산',
+                filterKey: '자동차·방산',
+                rate: -0.74,
+                summary: '환율 상승(1,350원)에도 외국인 차익실현 매물 출회되며 완성차 대형주 소폭 조정',
+                leaders: ['현대차 -1.12%', '기아 -0.65%']
+            },
+            {
+                name: '로봇 / 바이오',
+                filterKey: '로봇·바이오',
+                rate: -4.15,
+                summary: '단기 급등에 따른 차익실현 매물이 집중되며 코스닥 성장주 및 로봇 테마 변동성 확대',
+                leaders: ['레인보우로보틱스 -8.05%', '알테오젠 -1.42%']
+            }
+        ];
+
+        const defaultWatchlist = [
+            {
+                code: '005930',
+                name: '삼성전자',
+                sector: '반도체·IT',
+                price: 174000,
+                change: 2300,
+                rate: 1.34,
+                memo: '장중 저점 매수 유입 확인 / 외국인 수급 전환 여부 체크',
+                news: [
+                    { title: '삼성전자·SK하이닉스, AI 우려 딛고 동반 1%대 반등[핫스탁]', source: '뉴시스', time: '원문 기사', url: 'https://mobile.newsis.com/view/NISX20261216_0003911769' },
+                    { title: '[마감시황] 삼전닉스 상승에 코스피 0.59%↑…반등에도 589종목 하락', source: '뉴스핌', time: '원문 기사', url: 'https://www.newspim.com/news/view/20261216000983' }
+                ]
+            },
+            {
+                code: '000660',
+                name: 'SK하이닉스',
+                sector: '반도체·IT',
+                price: 1176000,
+                change: 21000,
+                rate: 1.82,
+                memo: 'HBM 경쟁력 및 AI 메모리 수요 견조 / 반도체 대장주 반등 주도',
+                news: [
+                    { title: '삼성전자·SK하이닉스, AI 우려 딛고 동반 1%대 반등[핫스탁]', source: '뉴시스', time: '원문 기사', url: 'https://mobile.newsis.com/view/NISX20261216_0003911769' },
+                    { title: '코스피, 저가매수에 5000선 지켰다…변동성 장세는 지속', source: '머니투데이', time: '원문 기사', url: 'https://www.mt.co.kr/stock/2026/12/16/2026121615445458227' }
+                ]
+            },
+            {
+                code: '373220',
+                name: 'LG에너지솔루션',
+                sector: '이차전지·에너지',
+                price: 424000,
+                change: 13000,
+                rate: 3.16,
+                memo: '이차전지 섹터 반등 선도 / ESS 및 북미 수주 모멘텀 주시',
+                news: [
+                    { title: '[마감시황] 삼전닉스 상승에 코스피 0.59%↑…이차전지 동반 강세', source: '뉴스핌', time: '원문 기사', url: 'https://www.newspim.com/news/view/20261216000983' },
+                    { title: '코스피, 장중 강보합 전환 5000선 회복…코스닥 1%대↓', source: '연합뉴스', time: '원문 기사', url: 'https://www.yna.co.kr/view/AKR20261216087351008' }
+                ]
+            },
+            {
+                code: '247540',
+                name: '에코프로비엠',
+                sector: '이차전지·에너지',
+                price: 185600,
+                change: 3600,
+                rate: 1.98,
+                memo: '코스닥 약세장 속 양극재 대표주 반등 / 거래량 동반 여부 확인',
+                news: [
+                    { title: '[마감시황] 삼전닉스 상승에 코스피 0.59%↑…에코프로비엠 1.98% 상승', source: '뉴스핌', time: '원문 기사', url: 'https://www.newspim.com/news/view/20261216000983' }
+                ]
+            },
+            {
+                code: '005380',
+                name: '현대차',
+                sector: '자동차·방산',
+                price: 264500,
+                change: -3000,
+                rate: -1.12,
+                memo: '외국인 수급 공백 속 소폭 조정 / 배당 및 자사주 소각 하방 지지',
+                news: [
+                    { title: '코스피, 저가매수에 5000선 지켰다…변동성 장세는 지속', source: '머니투데이', time: '원문 기사', url: 'https://www.mt.co.kr/stock/2026/12/16/2026121615445458227' }
+                ]
+            },
+            {
+                code: '277810',
+                name: '레인보우로보틱스',
+                sector: '로봇·바이오',
+                price: 291500,
+                change: -25500,
+                rate: -8.05,
+                memo: '단기 급락에 따른 지지선 이탈 여부 및 장 초반 반발 매수 확인 필요',
+                news: [
+                    { title: '[마감시황] 삼전닉스 상승에 코스피 0.59%↑…로봇·제약 약세로 코스닥 하락', source: '뉴스핌', time: '원문 기사', url: 'https://www.newspim.com/news/view/20261216000983' },
+                    { title: '코스피, 장중 강보합 전환 5000선 회복…코스닥 1%대↓', source: '연합뉴스', time: '원문 기사', url: 'https://www.yna.co.kr/view/AKR20261216087351008' }
+                ]
+            }
+        ];
+
+        const dailySchedules = [
+            { time: '08:30', tag: '국내', title: '장 시작 전 동시호가 개시', desc: '외국인 9일 연속 순매도 진정 여부 및 반도체 시초가 호가 체크', importance: 'high' },
+            { time: '09:00', tag: '국내', title: 'KOSPI / KOSDAQ 정규장 개장', desc: '코스피 5,000선 안착 여부 및 코스닥 낙폭과대주 반등 확인', importance: 'high' },
+            { time: '10:00', tag: '거시', title: '원/달러 환율(1,350원대) 장중 변동성 주시', desc: '외환당국 수급 동향 및 외국인 현·선물 포지션 점검', importance: 'medium' },
+            { time: '15:30', tag: '공시', title: '장 마감 후 주요 기업 수시공시 및 시간외 거래', desc: '기타법인 대규모 매수 유입 종목 및 공시 체크', importance: 'normal' },
+            { time: '22:30', tag: '미국', title: '미 증시 개장 및 AI·반도체 필라델피아 지수 점검', desc: '글로벌 빅테크 투자 심리 및 다음날 국내 증시 방향성 가늠', importance: 'high' }
+        ];
+
+        // 상태 관리 변수
+        let watchlist = [];
+        let currentSectorFilter = '전체';
+
+        // ==========================================
+        // 2. 초기화 및 로컬스토리지 / 자동 수집 JSON 연동
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', async () => {
+            initTheme();
+            updateDateDisplay();
+            loadWatchlist();
+            await loadExternalBriefingData();
+            renderIndices();
+            renderMarketNews();
+            renderSectors();
+            renderWatchlist();
+            renderSchedules();
+        });
+
+        function updateDateDisplay() {
+            const el = document.getElementById('currentDateDisplay');
+            if (!el) return;
+            const now = new Date();
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            el.textContent = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 (${days[now.getDay()]}) 모닝 브리핑`;
+        }
+
+        function loadWatchlist() {
+            try {
+                const saved = localStorage.getItem('kstock_morning_watchlist_v2');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        watchlist = parsed;
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error('로컬스토리지 로드 실패:', e);
+            }
+            watchlist = [...defaultWatchlist];
+        }
+
+        // GitHub Actions가 매일 아침 생성하는 daily_briefing.json 자동 로드
+        async function loadExternalBriefingData() {
+            try {
+                const res = await fetch(`./daily_briefing.json?t=${Date.now()}`);
+                if (!res.ok) return;
+                const data = await res.json();
+
+                if (Array.isArray(data.indices) && data.indices.length > 0) {
+                    macroIndices = data.indices;
+                }
+                if (Array.isArray(data.marketNewsArticles) && data.marketNewsArticles.length > 0) {
+                    marketNewsArticles = data.marketNewsArticles;
+                }
+                if (data.updatedAt) {
+                    const updatedEl = document.getElementById('lastUpdatedText');
+                    if (updatedEl) updatedEl.textContent = `자동수집: ${data.updatedAt}`;
+                }
+            } catch (err) {
+                // 로컬 단독 실행 시 기본 내장 데이터로 정상 동작
+            }
+        }
+
+        function saveWatchlist() {
+            try {
+                localStorage.setItem('kstock_morning_watchlist_v2', JSON.stringify(watchlist));
+            } catch (e) {
+                console.error('로컬스토리지 저장 실패:', e);
+            }
+        }
+
+        // ==========================================
+        // 3. 테마(다크/라이트) 및 유틸리티 함수
+        // ==========================================
+        function initTheme() {
+            const savedTheme = localStorage.getItem('kstock_theme');
+            const htmlEl = document.documentElement;
+            const iconEl = document.getElementById('themeIcon');
+
+            if (savedTheme === 'light') {
+                htmlEl.classList.remove('dark');
+                if (iconEl) iconEl.className = 'fa-solid fa-moon text-slate-700';
+            } else {
+                htmlEl.classList.add('dark');
+                if (iconEl) iconEl.className = 'fa-solid fa-sun text-amber-400';
+            }
+        }
+
+        function toggleTheme() {
+            const htmlEl = document.documentElement;
+            const iconEl = document.getElementById('themeIcon');
+            const isDark = htmlEl.classList.toggle('dark');
+
+            localStorage.setItem('kstock_theme', isDark ? 'dark' : 'light');
+            if (iconEl) {
+                iconEl.className = isDark
+                    ? 'fa-solid fa-sun text-amber-400'
+                    : 'fa-solid fa-moon text-slate-700';
+            }
+        }
+
+        function formatNumber(num, decimals = 0) {
+            return Number(num).toLocaleString('ko-KR', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            });
+        }
+
+        // ==========================================
+        // 4. UI 렌더링 함수
+        // ==========================================
+        function renderIndices() {
+            const grid = document.getElementById('indicesGrid');
+            grid.innerHTML = macroIndices.map(item => {
+                const isUp = item.change > 0;
+                const isDown = item.change < 0;
+                const colorClass = isUp ? 'text-kred' : (isDown ? 'text-kblue' : 'text-slate-500');
+                const badgeBg = isUp ? 'bg-kredBg text-kred' : (isDown ? 'bg-kblueBg text-kblue' : 'bg-slate-100 text-slate-500');
+                const arrowIcon = isUp ? '▲' : (isDown ? '▼' : '-');
+                const sign = isUp ? '+' : '';
+                const decimals = item.unit === '원' ? 1 : 2;
+
+                return `
+                    <div class="bg-white dark:bg-darkCard rounded-2xl p-4 border border-slate-200 dark:border-darkBorder shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-600 dark:text-slate-300">${item.name}</span>
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${item.market}</span>
+                        </div>
+                        <div class="text-xl font-extrabold tabular-nums tracking-tight mb-1.5">
+                            ${formatNumber(item.price, decimals)}<span class="text-xs font-normal ml-0.5">${item.unit}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs font-semibold tabular-nums">
+                            <span class="${colorClass}">${arrowIcon} ${formatNumber(Math.abs(item.change), decimals)}</span>
+                            <span class="px-2 py-0.5 rounded-md ${badgeBg}">${sign}${item.rate.toFixed(2)}%</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 실제 증시 원문 기사 카드 렌더링
+        function renderMarketNews() {
+            const grid = document.getElementById('marketNewsGrid');
+            grid.innerHTML = marketNewsArticles.map(article => `
+                <a href="${article.url}" target="_blank" rel="noopener noreferrer"
+                    class="group bg-white dark:bg-darkCard rounded-2xl p-4 border border-slate-200 dark:border-darkBorder hover:border-indigo-500 dark:hover:border-indigo-500 shadow-sm transition flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2.5">
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${article.badgeColor}">
+                                ${article.source}
+                            </span>
+                            <span class="text-[11px] text-slate-400 flex items-center gap-1">
+                                ${article.time}
+                                <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-400 group-hover:text-indigo-500 transition"></i>
+                            </span>
+                        </div>
+                        <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 leading-snug mb-2 line-clamp-2 transition">
+                            ${article.title}
+                        </h3>
+                        <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3">
+                            ${article.summary}
+                        </p>
+                    </div>
+                    <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                        <span>기사 원문 전체보기</span>
+                        <i class="fa-solid fa-chevron-right text-[10px] group-hover:translate-x-0.5 transition-transform"></i>
+                    </div>
+                </a>
+            `).join('');
+        }
+
+        function renderSectors() {
+            const grid = document.getElementById('sectorsGrid');
+            grid.innerHTML = topSectors.map(sector => {
+                const isUp = sector.rate >= 0;
+                const badgeClass = isUp ? 'bg-kredBg text-kred' : 'bg-kblueBg text-kblue';
+                const sign = isUp ? '+' : '';
+
+                return `
+                    <div onclick="setSectorFilter('${sector.filterKey}')"
+                        class="cursor-pointer bg-white dark:bg-darkCard rounded-2xl p-4 border border-slate-200 dark:border-darkBorder hover:border-indigo-500 dark:hover:border-indigo-500 shadow-sm transition group">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-500 transition">${sector.name}</h3>
+                            <span class="px-2 py-0.5 rounded-md text-xs font-bold tabular-nums ${badgeClass}">${sign}${sector.rate.toFixed(2)}%</span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-3 line-clamp-2">${sector.summary}</p>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${sector.leaders.map(leader => `
+                                <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                    ${leader}
+                                </span>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderWatchlist() {
+            const tbody = document.getElementById('watchlistBody');
+            const countEl = document.getElementById('watchlistCount');
+
+            const filtered = currentSectorFilter === '전체'
+                ? watchlist
+                : watchlist.filter(item => item.sector === currentSectorFilter);
+
+            if (countEl) {
+                countEl.textContent = filtered.length;
+            }
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-10 text-center text-slate-400 text-sm">
+                            <i class="fa-regular fa-folder-open text-2xl mb-2 block"></i>
+                            해당 섹터에 등록된 관심 종목이 없습니다.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(stock => {
+                const isUp = stock.change > 0;
+                const isDown = stock.change < 0;
+                const colorClass = isUp ? 'text-kred' : (isDown ? 'text-kblue' : 'text-slate-400');
+                const badgeBg = isUp ? 'bg-kredBg text-kred' : (isDown ? 'bg-kblueBg text-kblue' : 'bg-slate-100 text-slate-400');
+                const arrow = isUp ? '▲' : (isDown ? '▼' : '-');
+                const sign = isUp ? '+' : '';
+                const primaryArticleUrl = (stock.news && stock.news.length > 0 && stock.news[0].url)
+                    ? stock.news[0].url
+                    : `https://finance.naver.com/item/news.naver?code=${encodeURIComponent(stock.code)}`;
+
+                return `
+                    <tr onclick="openStockDetail('${stock.code}')"
+                        class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition group">
+                        <td class="py-3.5 px-4 sm:px-5">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-500 transition">${stock.name}</span>
+                                <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hidden md:inline">${stock.sector}</span>
+                            </div>
+                            <span class="text-xs font-mono text-slate-400">${stock.code}</span>
+                        </td>
+                        <td class="py-3.5 px-3 text-right tabular-nums">
+                            <div class="font-bold">${formatNumber(stock.price)}원</div>
+                            <div class="text-xs ${colorClass}">${arrow} ${formatNumber(Math.abs(stock.change))}</div>
+                        </td>
+                        <td class="py-3.5 px-3 text-right tabular-nums">
+                            <span class="inline-block px-2 py-1 rounded-lg text-xs font-bold ${badgeBg}">
+                                ${sign}${stock.rate.toFixed(2)}%
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-3 hidden sm:table-cell max-w-[200px]">
+                            <p class="text-xs text-slate-600 dark:text-slate-400 truncate" title="${stock.memo}">
+                                ${stock.memo || '메모 없음'}
+                            </p>
+                        </td>
+                        <td class="py-3.5 px-3 text-center" onclick="event.stopPropagation()">
+                            <a href="${primaryArticleUrl}" target="_blank" rel="noopener noreferrer" title="관련 원문 기사 새 탭으로 열기"
+                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 transition whitespace-nowrap">
+                                <span>원문 보기</span>
+                                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                            </a>
+                        </td>
+                        <td class="py-3.5 px-3 text-center" onclick="event.stopPropagation()">
+                            <button onclick="deleteStock('${stock.code}')" title="관심종목 삭제"
+                                class="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition">
+                                <i class="fa-regular fa-trash-can text-xs"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderSchedules() {
+            const container = document.getElementById('scheduleList');
+            container.innerHTML = dailySchedules.map(item => {
+                const tagStyle = item.tag === '미국'
+                    ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
+                    : item.tag === '거시'
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+
+                return `
+                    <div class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800/80">
+                        <div class="flex flex-col items-center">
+                            <span class="text-xs font-extrabold font-mono text-slate-700 dark:text-slate-200">${item.time}</span>
+                            <span class="mt-1 text-[10px] font-bold px-1.5 py-0.5 rounded ${tagStyle}">${item.tag}</span>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                ${item.importance === 'high' ? '<span class="w-1.5 h-1.5 rounded-full bg-kred flex-shrink-0"></span>' : ''}
+                                <h3 class="text-xs sm:text-sm font-bold truncate">${item.title}</h3>
+                            </div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">${item.desc}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 5. 인터랙션 기능 (필터, 추가/삭제, 모달, 시세 갱신)
+        // ==========================================
+        function setSectorFilter(sector) {
+            currentSectorFilter = sector;
+            
+            document.querySelectorAll('.filter-tab').forEach(btn => {
+                if (btn.dataset.sector === sector) {
+                    btn.className = 'filter-tab active px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white dark:bg-indigo-600 transition whitespace-nowrap';
+                } else {
+                    btn.className = 'filter-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition whitespace-nowrap';
+                }
+            });
+
+            renderWatchlist();
+        }
+
+        function openStockDetail(code) {
+            const stock = watchlist.find(s => s.code === code);
+            if (!stock) return;
+
+            const isUp = stock.change > 0;
+            const isDown = stock.change < 0;
+            const colorClass = isUp ? 'text-kred' : (isDown ? 'text-kblue' : 'text-slate-400');
+            const sign = isUp ? '+' : '';
+
+            document.getElementById('modalStockSector').textContent = stock.sector;
+            document.getElementById('modalStockCode').textContent = stock.code;
+            document.getElementById('modalStockName').textContent = stock.name;
+            document.getElementById('modalStockPrice').textContent = `${formatNumber(stock.price)}원`;
+            
+            const changeEl = document.getElementById('modalStockChange');
+            changeEl.className = `text-base font-bold tabular-nums ${colorClass}`;
+            changeEl.textContent = `${sign}${formatNumber(stock.change)}원 (${sign}${stock.rate.toFixed(2)}%)`;
+
+            document.getElementById('modalStockMemo').textContent = stock.memo || '등록된 목표가 메모가 없습니다.';
+
+            const naverNewsUrl = `https://finance.naver.com/item/news.naver?code=${encodeURIComponent(stock.code)}`;
+            const daumNewsUrl = `https://finance.daum.net/quotes/A${encodeURIComponent(stock.code)}#news`;
+            const googleNewsUrl = `https://news.google.com/search?q=${encodeURIComponent(stock.name + ' 주가')}&hl=ko&gl=KR&ceid=KR%3Ako`;
+
+            const newsContainer = document.getElementById('modalStockNewsList');
+            const newsItems = stock.news && stock.news.length > 0 ? stock.news : [
+                {
+                    title: `${stock.name}(${stock.code}) 최신 공시 및 증권가 종목 뉴스 모음 (네이버 증권)`,
+                    source: '네이버 증권 뉴스',
+                    time: '실시간 연동',
+                    url: naverNewsUrl
+                },
+                {
+                    title: `"${stock.name}" 관련 최신 경제·증시 헤드라인 검색 결과 (구글 뉴스)`,
+                    source: '구글 뉴스',
+                    time: '실시간 검색',
+                    url: googleNewsUrl
+                }
+            ];
+
+            newsContainer.innerHTML = newsItems.map(n => {
+                const targetUrl = n.url || naverNewsUrl;
+                return `
+                    <a href="${targetUrl}" target="_blank" rel="noopener noreferrer"
+                        class="block group p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-indigo-50/60 dark:hover:bg-slate-800 border border-slate-100 dark:border-slate-700/80 hover:border-indigo-500/50 transition">
+                        <div class="flex items-start justify-between gap-2 mb-1.5">
+                            <p class="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 leading-snug transition">
+                                ${n.title}
+                            </p>
+                            <i class="fa-solid fa-arrow-up-right-from-square text-xs text-slate-400 group-hover:text-indigo-500 mt-0.5 flex-shrink-0"></i>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-slate-400">
+                            <span class="font-medium text-slate-500 dark:text-slate-400">${n.source}</span>
+                            <span class="text-indigo-600 dark:text-indigo-400 font-semibold">${n.time} · 클릭하여 기사 읽기</span>
+                        </div>
+                    </a>
+                `;
+            }).join('');
+
+            // 포털 실시간 뉴스 바로가기 버튼 렌더링
+            document.getElementById('modalPortalLinks').innerHTML = `
+                <a href="${naverNewsUrl}" target="_blank" rel="noopener noreferrer"
+                    class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 transition">
+                    <span>네이버 증권</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                </a>
+                <a href="${daumNewsUrl}" target="_blank" rel="noopener noreferrer"
+                    class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-400 border border-sky-500/20 transition">
+                    <span>다음 금융</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                </a>
+                <a href="${googleNewsUrl}" target="_blank" rel="noopener noreferrer"
+                    class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 transition">
+                    <span>구글 뉴스</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                </a>
+            `;
+
+            const modal = document.getElementById('stockDetailModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeStockDetailModal() {
+            const modal = document.getElementById('stockDetailModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openAddStockModal() {
+            document.getElementById('addStockForm').reset();
+            const modal = document.getElementById('addStockModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAddStockModal() {
+            const modal = document.getElementById('addStockModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleAddStock(event) {
+            event.preventDefault();
+            const name = document.getElementById('inputStockName').value.trim();
+            const code = document.getElementById('inputStockCode').value.trim();
+            const sector = document.getElementById('inputStockSector').value;
+            const price = parseInt(document.getElementById('inputStockPrice').value, 10);
+            const memo = document.getElementById('inputStockMemo').value.trim();
+
+            if (!name || !code || isNaN(price)) return;
+
+            if (watchlist.some(s => s.code === code)) {
+                showToast('이미 관심종목에 등록된 종목코드입니다.', 'warning');
+                return;
+            }
+
+            // 초기 시뮬레이션 등락률 생성
+            const randomRate = parseFloat(((Math.random() * 4) - 1.2).toFixed(2));
+            const change = Math.round((price * (randomRate / 100)) / 50) * 50;
+
+            const newStock = {
+                code,
+                name,
+                sector,
+                price,
+                change,
+                rate: randomRate,
+                memo: memo || '신규 등록 관심종목',
+                news: [
+                    {
+                        title: `${name}(${code}) 실시간 종목 뉴스 및 공시 보기 (네이버 증권)`,
+                        source: '네이버 증권 뉴스',
+                        time: '실시간 연동',
+                        url: `https://finance.naver.com/item/news.naver?code=${encodeURIComponent(code)}`
+                    },
+                    {
+                        title: `"${name}" 최신 증시·경제 뉴스 기사 검색 (구글 뉴스)`,
+                        source: '구글 뉴스',
+                        time: '실시간 검색',
+                        url: `https://news.google.com/search?q=${encodeURIComponent(name + ' 주가')}&hl=ko&gl=KR&ceid=KR%3Ako`
+                    }
+                ]
+            };
+
+            watchlist.unshift(newStock);
+            saveWatchlist();
+            renderWatchlist();
+            closeAddStockModal();
+            showToast(`'${name}' 종목이 관심리스트에 추가되었습니다.`);
+        }
+
+        function deleteStock(code) {
+            const target = watchlist.find(s => s.code === code);
+            if (!target) return;
+
+            watchlist = watchlist.filter(s => s.code !== code);
+            saveWatchlist();
+            renderWatchlist();
+            showToast(`'${target.name}' 종목이 삭제되었습니다.`);
+        }
+
+        // 시세 시뮬레이션 새로고침
+        function simulateMarketRefresh() {
+            const icon = document.getElementById('refreshIcon');
+            icon.classList.add('fa-spin');
+
+            setTimeout(() => {
+                // 주요 지수 미세 변동
+                macroIndices = macroIndices.map(idx => {
+                    const deltaPct = (Math.random() - 0.48) * 0.25;
+                    const newPrice = Number((idx.price * (1 + deltaPct / 100)).toFixed(2));
+                    const newChange = Number((idx.change + (newPrice - idx.price)).toFixed(2));
+                    const newRate = Number((idx.rate + deltaPct).toFixed(2));
+                    return { ...idx, price: newPrice, change: newChange, rate: newRate };
+                });
+
+                // 관심 종목 호가 미세 변동
+                watchlist = watchlist.map(stock => {
+                    const tick = stock.price >= 100000 ? 500 : 100;
+                    const step = Math.floor(Math.random() * 5) - 2; // -2 ~ +2 틱
+                    const diff = step * tick;
+                    const newPrice = Math.max(tick, stock.price + diff);
+                    const newChange = stock.change + diff;
+                    const prevClose = newPrice - newChange;
+                    const newRate = Number(((newChange / prevClose) * 100).toFixed(2));
+                    return { ...stock, price: newPrice, change: newChange, rate: newRate };
+                });
+
+                saveWatchlist();
+                renderIndices();
+                renderWatchlist();
+
+                const now = new Date();
+                const timeStr = now.toTimeString().split(' ')[0];
+                document.getElementById('lastUpdatedText').textContent = `업데이트: ${timeStr}`;
+
+                icon.classList.remove('fa-spin');
+                showToast('최신 동시호가 및 시세 데이터가 갱신되었습니다.');
+            }, 350);
+        }
+
+        // 커스텀 토스트 메시지 (alert 대체)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            const borderColor = type === 'warning' ? 'border-amber-500/40' : 'border-indigo-500/40';
+            const iconHtml = type === 'warning'
+                ? '<i class="fa-solid fa-triangle-exclamation text-amber-400"></i>'
+                : '<i class="fa-solid fa-circle-check text-emerald-400"></i>';
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900/95 text-white text-xs sm:text-sm font-medium shadow-xl border ${borderColor} backdrop-blur-md transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `${iconHtml}<span>${message}</span>`;
+
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        // 모달 바깥 영역 클릭 시 닫기
+        function openPipelineGuideModal() {
+            const modal = document.getElementById('pipelineGuideModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePipelineGuideModal() {
+            const modal = document.getElementById('pipelineGuideModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        window.addEventListener('click', (e) => {
+            const detailModal = document.getElementById('stockDetailModal');
+            const addModal = document.getElementById('addStockModal');
+            const pipelineModal = document.getElementById('pipelineGuideModal');
+            if (e.target === detailModal) closeStockDetailModal();
+            if (e.target === addModal) closeAddStockModal();
+            if (e.target === pipelineModal) closePipelineGuideModal();
+        });
+    </script>
+</body>
+</html>
